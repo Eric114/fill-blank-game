@@ -721,6 +721,7 @@ let Q=null, LAST=null, LAST2=null, P=null, C=null, timerH=null, lastSelRange=nul
 function go(view){ stopTimer(); clearFx(); V.view=view; render(); window.scrollTo(0,0);
   if(view==='admin' && S.teacherCode){ const st=S.remote[S.teacherCode]; if(!st || Date.now()-(st.syncedAt||0)>2000) setTimeout(()=>pullKlass(S.teacherCode),30); }
   if(view==='board'){ if(S.join&&S.join.code) ui.boardTab='class'; refreshBoard(); }
+  if((view==='klass'||view==='home') && S.join&&S.join.code && Date.now()-histPullAt>60000) setTimeout(()=>syncMyHistory(S.join.code), 80);
 }
 function stopTimer(){ if(timerH){ clearInterval(timerH); timerH=null; } }
 
@@ -1264,7 +1265,7 @@ function renderPaper(){
     <div class="bc-ico">📷</div>
     <div class="bc-main">
       <b class="bc-title">整张答卷 · 一次识别 5 题</b>
-      <span class="bc-desc">把 5 道题写在一张纸上：<b>一题一行，行首写题号</b>（1. 2. 3. 4. 5.）；不会的题也写题号、后面空着，系统会自动跳过并留空。拍一张照片就行，不用一道一道拍。</span>
+      <span class="bc-desc">把 5 道题写在一张纸上：<b>一题一行，行首写题号</b>（1. 2. 3. 4. 5.）；不会的题也写题号、后面空着，系统会自动跳过并留空。用<b>黑色/深色笔、写大写工整</b>（尽量别用红笔和草书）；拍一张照片就行，会自动裁到字迹、放大并摆正。</span>
       <span class="bc-eg">样例：1. 个人　2. 人民法院　3. （空着只写 3.）　4. 爱国主义　5. 遵守宪法和法律</span>
       <div class="bc-actions">
         <button class="ebtn big" data-act="examBatchPhoto" id="ebBatchBtn">${bt.img?'🔄 重拍整张答卷（5 题一起识别）':'📷 拍整张答卷（5 题一起识别）'}</button>
@@ -1688,20 +1689,166 @@ async function ocrRecBox(img, box){
   }
   return {text:text, score:cnt?sum/cnt:0};
 }
-/* 整图识别：先检测每行，再逐行识别；检测不到时用墨迹包围盒兜底 */
-async function ocrRecognize(img){
-  let boxes=[]; try{ boxes=await ocrDetect(img); }catch(e){ boxes=[]; }
+/* 整图识别增强：自动裁到笔迹并放大、红笔/浅色笔变深、自动摆正方向；仍保留墨迹兜底 */
+function _ocrIsInk(px,i){
+  const r=px[i], g=px[i+1], b=px[i+2]; const mx=Math.max(r,g,b), mn=Math.min(r,g,b);
+  return ((mx-mn>45 && mn<155) || mn<90);
+}
+/* 自动裁剪到笔迹区域 + 去底色/增强对比 + 放大：解决红笔、行草、小字、大片白纸+手指导致检测漏题 */
+function _ocrEnhCanvas(img){
+  const iw=img.naturalWidth||img.width, ih=img.naturalHeight||img.height;
+  const sc=Math.min(1, 1600/Math.max(iw,ih));
+  const W=Math.max(2,Math.round(iw*sc)), H=Math.max(2,Math.round(ih*sc));
+  const c=document.createElement('canvas'); c.width=W; c.height=H;
+  const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.drawImage(img,0,0,W,H);
+  const px=g.getImageData(0,0,W,H).data;
+  /* 1) 彩色/深色墨迹连通域 → 笔迹包围盒（剔除手指、桌面、纸边等大块/贴边杂物） */
+  const mask=new Uint8Array(W*H);
+  for(let i=0,n=W*H;i<n;i++){ mask[i]=_ocrIsInk(px,i*4)?1:0; }
+  const minArea=Math.max(8,Math.round(20*(W*H)/(1200*1600)));
+  const maxArea=Math.round(3500*(W*H)/(1200*1600));
+  const maxDim=0.2*Math.max(W,H), bX=0.04*W, bY=0.04*H;
+  const seen=new Uint8Array(W*H), stack=new Int32Array(W*H);
+  let x0=W,y0=H,x1=0,y1=0,kept=0;
+  for(let i=0;i<W*H;i++){
+    if(!mask[i]||seen[i]) continue;
+    let sp=0; stack[sp++]=i; seen[i]=1; let ax0=W,ay0=H,ax1=0,ay1=0,area=0;
+    while(sp>0){
+      const k=stack[--sp]; const y=(k/W)|0, x=k%W; area++;
+      if(x<ax0)ax0=x; if(x>ax1)ax1=x; if(y<ay0)ay0=y; if(y>ay1)ay1=y;
+      if(x>0){ const nk=k-1; if(mask[nk]&&!seen[nk]){ seen[nk]=1; stack[sp++]=nk; } }
+      if(x<W-1){ const nk=k+1; if(mask[nk]&&!seen[nk]){ seen[nk]=1; stack[sp++]=nk; } }
+      if(y>0){ const nk=k-W; if(mask[nk]&&!seen[nk]){ seen[nk]=1; stack[sp++]=nk; } }
+      if(y<H-1){ const nk=k+W; if(mask[nk]&&!seen[nk]){ seen[nk]=1; stack[sp++]=nk; } }
+    }
+    const bw=ax1-ax0+1, bh=ay1-ay0+1;
+    if(area<minArea||area>maxArea||bw>maxDim||bh>maxDim) continue;
+    if(ax0<bX||ax1>W-bX||ay0<bY||ay1>H-bY) continue;
+    kept++; if(ax0<x0)x0=ax0; if(ax1>x1)x1=ax1; if(ay0<y0)y0=ay0; if(ay1>y1)y1=ay1;
+  }
+  let bx0=0,by0=0,bx1=W-1,by1=H-1;
+  if(kept>=4 && x1>x0 && y1>y0){
+    const bw=x1-x0+1, bh=y1-y0+1;
+    if(bw>=0.08*W && bh>=0.03*H && bw*bh<0.8*W*H){
+      const pad=Math.round(Math.max(bw,bh)*0.08);
+      bx0=Math.max(0,x0-pad); by0=Math.max(0,y0-pad); bx1=Math.min(W-1,x1+pad); by1=Math.min(H-1,y1+pad);
+    }
+  }
+  /* 2) 取 RGB 最小通道作灰度（红笔也会变深），1%/20% 分位做对比拉伸 + gamma1.2 */
+  const gray=new Uint8Array(W*H), hist=new Uint32Array(256);
+  for(let i=0,n=W*H;i<n;i++){ const p=i*4; const mn=Math.min(px[p],px[p+1],px[p+2]); gray[i]=mn; hist[mn]++; }
+  const total=W*H; let acc=0, lo=0;
+  for(let v=0;v<256;v++){ acc+=hist[v]; if(acc>=total*0.01){ lo=v; break; } }
+  let accT=0, hi=230;
+  for(let v=255;v>=0;v--){ accT+=hist[v]; if(accT>=total*0.20){ hi=v; break; } }
+  if(hi-lo<30) hi=Math.min(255,lo+80);
+  const bw2=bx1-bx0+1, bh2=by1-by0+1;
+  const scale=Math.min(3, 1500/Math.max(bw2,bh2));
+  const ow=Math.max(1,Math.round(bw2*scale)), oh=Math.max(1,Math.round(bh2*scale));
+  const oc=document.createElement('canvas'); oc.width=ow; oc.height=oh;
+  const og=oc.getContext('2d'); const od=og.createImageData(ow,oh);
+  for(let y=0;y<oh;y++){
+    const sy=Math.min(H-1, by0+Math.floor(y/scale));
+    for(let x=0;x<ow;x++){
+      const sx=Math.min(W-1, bx0+Math.floor(x/scale));
+      let v=(gray[sy*W+sx]-lo)/(hi-lo); if(v<0)v=0; if(v>1)v=1; v=Math.pow(v,1.2);
+      const gv=Math.round(255*v); const o=(y*ow+x)*4; od.data[o]=gv; od.data[o+1]=gv; od.data[o+2]=gv; od.data[o+3]=255;
+    }
+  }
+  og.putImageData(od,0,0);
+  return oc;
+}
+function _ocrRotateCanvas(cv, deg){
+  if(!deg) return cv;
+  const c=document.createElement('canvas'); const swap=(deg===90||deg===270);
+  c.width=swap?cv.height:cv.width; c.height=swap?cv.width:cv.height;
+  const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height);
+  g.translate(c.width/2,c.height/2); g.rotate(deg*Math.PI/180); g.drawImage(cv,-cv.width/2,-cv.height/2);
+  return c;
+}
+/* 行与行之间只写了孤立题号（如“4.”）时，检测器容易漏掉；按空隙里的墨迹单独补检 */
+async function _ocrGapNumbers(im, lines){
+  const rows=(lines||[]).filter(l=>l&&l.box).sort((a,b)=>a.box.y-b.box.y);
+  if(rows.length<2) return [];
+  const iw=im.naturalWidth||im.width, ih=im.naturalHeight||im.height;
+  const sc=Math.min(1, 1100/Math.max(iw,ih));
+  const cw=Math.max(2,Math.round(iw*sc)), ch=Math.max(2,Math.round(ih*sc));
+  const c=document.createElement('canvas'); c.width=cw; c.height=ch;
+  const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,cw,ch); g.drawImage(im,0,0,cw,ch);
+  const px=g.getImageData(0,0,cw,ch).data;
+  const sx=iw/cw, sy=ih/ch;
+  const out=[];
+  for(let k=0;k<rows.length-1;k++){
+    const a=rows[k].box, b=rows[k+1].box;
+    const ya=Math.max(0, Math.floor((a.y+a.h*0.92)/sy));
+    const yb=Math.min(ch, Math.ceil((b.y+b.h*0.06)/sy));
+    if(yb-ya < ch*0.012) continue;
+    let x0=cw,y0=ch,x1=0,y1=0,cnt=0;
+    /* 题号一定在行首（左侧）；只扫左侧 55%，避免纸面阴影/折痕把包围盒拉宽 */
+    const xlim=Math.floor(cw*0.55);
+    for(let y=ya;y<yb;y++) for(let x=0;x<xlim;x++){
+      const p=(y*cw+x)*4; const mn=Math.min(px[p],px[p+1],px[p+2]);
+      if(mn<135){ cnt++; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }
+    }
+    if(cnt<8 || x1<=x0 || y1<=y0) continue;
+    const bw=x1-x0+1, bh=y1-y0+1;
+    if(bw>cw*0.35 || bh>(b.h/sy)*1.2) continue; /* 只接受小小的孤立题号，避免把整行答案误当题号 */
+    const pad=Math.max(4,Math.round(bh*0.35));
+    const gb={x:Math.max(0,(x0-pad)*sx), y:Math.max(0,(y0-pad)*sy), w:Math.min(iw,(bw+2*pad)*sx), h:Math.min(ih,(bh+2*pad)*sy)};
+    try{
+      const rr=await ocrRecBox(im, gb); const t=(rr.text||'').trim();
+      const m=t.match(/^[（(【\[]?\s*([1-5lI|SsPpZz])\s*[.、．。:：)）]?/);
+      if(!m) continue;
+      const map={'l':1,'I':1,'|':1,'S':5,'s':5,'P':4,'p':4,'Z':2,'z':2};
+      const num=map[m[1]]||parseInt(m[1],10);
+      if(!num || num<1 || num>5) continue;
+      out.push({text:num+'.', score:0.5+Math.min(0.3,(rr.score||0)*0.4), gap:true, raw:t, box:gb});
+    }catch(e){}
+  }
+  return out;
+}
+function _ocrLinesScore(lines){
+  let score=0, good=0, chars=0;
+  (lines||[]).forEach(l=>{
+    const t=(l&&l.text)||''; const cjk=(t.match(/[\u4e00-\u9fff]/g)||[]).length;
+    const dig=(t.match(/[1-9]/g)||[]).length; chars+=cjk+dig;
+    if((l.score||0)>0.5 && (cjk||dig)) good++;
+    score+=(cjk*1.2+dig*0.8)*Math.min(1,(l.score||0)+0.2);
+  });
+  return {score:score, good:good, chars:chars};
+}
+async function _ocrDetectLines(im){
+  let boxes=[]; try{ boxes=await ocrDetect(im); }catch(e){ boxes=[]; }
   const lines=[];
   for(const b of boxes){
-    try{ const r=await ocrRecBox(img, b); if(r.text && r.score>0.25) lines.push({text:r.text, score:r.score}); }catch(e){}
+    try{ const r=await ocrRecBox(im, b); if(r.text && r.score>0.25) lines.push({text:r.text, score:r.score, box:b}); }catch(e){}
   }
   if(!lines.length){
     try{
-      const fb=ocrInkBBox(img);
-      if(fb){ const r=await ocrRecBox(img, fb); if(r.text) lines.push({text:r.text, score:r.score}); }
+      const fb=ocrInkBBox(im);
+      if(fb){ const r=await ocrRecBox(im, fb); if(r.text) lines.push({text:r.text, score:r.score, box:fb}); }
     }catch(e){}
   }
-  return {ok:true, lines:lines};
+  if(lines.length>=2){
+    try{ const gaps=await _ocrGapNumbers(im, lines); gaps.forEach(x=>lines.push(x)); }catch(e){}
+  }
+  lines.sort((a,b)=>((a.box&&a.box.y)||0)-((b.box&&b.box.y)||0));
+  return lines;
+}
+async function ocrRecognize(img){
+  const base=_ocrEnhCanvas(img);
+  let best={lines:[], score:-1, deg:0};
+  for(const deg of [0,90,270,180]){
+    let cv=deg?_ocrRotateCanvas(base,deg):base;
+    const im=await loadImgSrc(cv.toDataURL('image/jpeg',0.92));
+    const lines=await _ocrDetectLines(im);
+    const st=_ocrLinesScore(lines);
+    if(st.score>best.score) best={lines:lines, score:st.score, deg:deg};
+    /* 竖直照片第 0 轮就识别得不错时直接结束，不额外尝试旋转；旋转只在识别很差时兜底 */
+    if(deg===0 && (st.good>=3 || (st.good>=2 && st.chars>=5))) break;
+    if(deg!==0 && st.good>=2 && st.chars>=4) break;
+  }
+  return {ok:true, lines:best.lines, rotation:best.deg};
 }
 function compressImage(file, maxSide){
   maxSide=maxSide||1200;
@@ -1798,6 +1945,11 @@ function examKbd(qi){
 }
 /* ===== 整张答卷一次识别：按题号把各题答案对号入座 ===== */
 function _ocrD(ch){ return ({'１':'1','２':'2','３':'3','４':'4','５':'5','６':'6','７':'7','８':'8','９':'9','０':'0'})[ch]||ch; }
+function _ocrNumChar(ch){
+  ch=String(ch||'');
+  const d=_ocrD(ch); if(/^[1-9]$/.test(d)) return parseInt(d,10);
+  return ({'l':1,'I':1,'|':1,'S':5,'s':5,'P':4,'p':4,'Z':2,'z':2,'O':1,'o':1,'D':0,'φ':4,'Φ':4})[ch]||0;
+}
 /* 把 OCR 识别出的多行文字解析成 {out:{题号下标:{text,blank,fallback}}, matched, fallback} */
 function parseExamSheet(lines, n){
   const rawList=(lines||[]).map(l=>String(l&&typeof l==='object'?(l.text||''):l||'').trim()).filter(Boolean);
@@ -1806,20 +1958,36 @@ function parseExamSheet(lines, n){
     let s=raw.replace(/\s+/g,' ').trim();
     s=s.replace(/^[•·●○\-—_*\s]+/,'');
     let num=0, rest='';
-    let m=s.match(/^[（(【\[]?\s*([1-9１-９])\s*[)）\]】.、．,，。:：\-—]\s*(.*)$/);
-    if(!m) m=s.match(/^第?\s*([1-9１-９])\s*题\s*[.、．:：)）]?\s*(.*)$/);
-    if(!m) m=s.match(/^[（(【\[]?\s*([1-9１-９])\s*(?=[\u4e00-\u9fff])(.*)$/);
-    if(m){ num=parseInt(_ocrD(m[1]),10); rest=m[2]||''; }
-    if(!m){
-      /* 只有题号、没有答案（如只写“4.”且 OCR 把点丢了只剩“4”）→ 视为该题留空 */
+    /* OCR 常把行首的“1”识别成“)”“）”，例如“)、生物个体”→按第 1 题处理 */
+    if(/^[)）]\s*[、.．。:：,，]/.test(s)){
+      num=1; rest=s.replace(/^[)）]\s*[、.．。:：,，]\s*/,'');
+    }
+    let m=null;
+    if(!num){
+      m=s.match(/^[（(【\[]?\s*([1-9１-９])\s*[)）\]】.、．,，。:：\-—]\s*(.*)$/);
+      if(!m) m=s.match(/^第?\s*([1-9１-９])\s*题\s*[.、．:：)）]?\s*(.*)$/);
+      if(!m) m=s.match(/^[（(【\[]?\s*([1-9１-９])\s*(?=[\u4e00-\u9fff])(.*)$/);
+      if(m){ num=parseInt(_ocrD(m[1]),10); rest=m[2]||''; }
+    }
+    if(!num){
+      /* 只有题号、没有答案（如只写“4.”但点丢了 → “4”/“P”）→ 视为该题留空 */
       let md=s.match(/^[（(【\[]?\s*([1-9１-９])\s*[)）\]】]?$/);
       if(md){ num=parseInt(_ocrD(md[1]),10); rest=''; }
       else {
         let mc=s.match(/^[（(【\[]?\s*([一二三四五])\s*[.、．。:：)）]\s*(.*)$/);
         if(mc){ num='一二三四五'.indexOf(mc[1])+1; rest=mc[2]||''; }
         else {
-          let ml=s.match(/^[（(]?\s*[lI|]\s*[.、．。:：)）,，]\s*(.*)$/);
-          if(ml){ num=1; rest=ml[1]||''; }
+          let ml=s.match(/^[（(]?\s*([lI|SsPpZzφΦ])\s*[.、．。:：)）,，]\s*(.*)$/);
+          if(ml){ num=_ocrNumChar(ml[1]); rest=ml[2]||''; }
+          else {
+            let mb=s.match(/^[（(【\[]?\s*([lI|SsPpZzφΦ])\s*[)）\]】]?$/);
+            if(mb){ num=_ocrNumChar(mb[1]); rest=''; }
+            else {
+              /* 题号后的点丢了，如“S作风优良”→第 5 题 */
+              let mj=s.match(/^[（(【\[]?\s*([SsPp])\s*(?=[\u4e00-\u9fff])(.*)$/);
+              if(mj){ num=_ocrNumChar(mj[1]); rest=mj[2]||''; }
+            }
+          }
         }
       }
     }
@@ -1954,7 +2122,8 @@ function examSample(){
     <li><b>一题一行</b>：每题单独占一行，行距写宽一点，不要写成一团。</li>
     <li><b>先写题号</b>：行首写“1.”“2.”“3.”“4.”“5.”，题号和答案写在同一行。</li>
     <li><b>不会的题也写题号</b>：只写“4.”后面空着（或写“不会”），系统会留空并跳过这题，不影响其他题对应。</li>
-    <li><b>一张照片拍全</b>：从第 1 题拍到第 5 题，纸面放平、光线充足、字写大一点。</li>
+    <li><b>一张照片拍全</b>：从第 1 题拍到第 5 题，纸面放平、光线充足、尽量只拍纸面，字写大一点。</li>
+    <li><b>用黑色/深色笔、写工整</b>：0.5mm 中性笔或粗一点的笔最好；尽量<b>不要用红笔</b>、不要连笔草书，字高约 2 厘米，识别率会高很多。系统会自动裁掉空白和杂物、放大字迹并自动摆正照片。</li>
     <li>拍完请核对自动填入的结果；识别不准可直接点空格修改，或点该题下方「📷 只拍这题」重拍。</li>
   </ul>
   <button class="btn primary" data-act="closeModal" style="width:100%">我知道了</button>`);
@@ -1967,74 +2136,252 @@ function genCode(){ const cs='ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let o=''; for(le
 function packRec(rec){
   return {t:'r',v:1,sid:rec.sid||newSid(),n:(S.join&&S.join.name)||rec.name||S.name||'我',ts:rec.ts,total:rec.total,cb:rec.correctBlanks,tb:rec.totalBlanks,score:rec.score,mc:rec.maxCombo,dur:rec.dur,mode:rec.mode,range:rec.range,kind:rec.kind,detail:(rec.detail||[]).map(d=>[d.id,d.c,d.n])};
 }
+let syncLastErr='';
+async function fetchT(url, opts, ms){
+  const ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+  const tm=setTimeout(()=>{ try{ if(ctl) ctl.abort(); }catch(e){} }, ms||12000);
+  try{
+    const o=Object.assign({}, opts||{});
+    if(ctl) o.signal=ctl.signal;
+    return await fetch(url, o);
+  } finally { clearTimeout(tm); }
+}
 async function postPack(code, pack){
   try{
-    const r=await fetch(SYNC_BASE+'df8c_'+code,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(pack)});
-    return r.ok;
-  }catch(e){ return false; }
+    const r=await fetchT(SYNC_BASE+'df8c_'+code,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(pack)}, 9000);
+    if(!r.ok){ syncLastErr='HTTP '+r.status; return false; }
+    return true;
+  }catch(e){ syncLastErr=(e&&e.name==='AbortError')?'连接超时':((e&&e.message)||'网络错误'); return false; }
+}
+function _normNm(x){ return String(x||'').replace(/\s+/g,'').trim(); }
+function packToRec(pk){
+  const detail=(pk.detail||[]).map(d=>Array.isArray(d)?{id:d[0],c:d[1]||0,n:d[2]||1,t:0}:{id:d.id,c:d.c||0,n:d.n||1,t:d.t||0});
+  return {sid:pk.sid,ts:pk.ts,name:pk.n,mode:pk.mode||'paper',kind:pk.kind||'normal',range:pk.range||'',total:pk.total||detail.length,correctBlanks:pk.cb||0,totalBlanks:pk.tb||0,score:pk.score||0,maxCombo:pk.mc||0,dur:pk.dur||0,detail:detail};
+}
+/* 把云端拉到的记录（同班同名）合并回本机 S.history / 错题本，按 sid 去重 */
+function mergeRemotePacks(packs, code){
+  const nm=_normNm((S.join&&S.join.name)||S.name);
+  let added=0; const seenSid=new Set(S.history.map(h=>h.sid).filter(Boolean));
+  const wrongAdd={};
+  (packs||[]).forEach(pk=>{
+    if(!pk || pk.t!=='r' || !pk.sid || !pk.ts || !pk.n) return;
+    if(nm && _normNm(pk.n)!==nm) return;
+    if(!Array.isArray(pk.detail) || !pk.detail.length) return;
+    const sid=String(pk.sid);
+    if(seenSid.has(sid)) return;
+    /* 兼容旧版本没有稳定 sid 的记录：同一时间/题数/答对数视为同一次练习 */
+    if(S.history.some(h=>h.ts===pk.ts && (h.total||0)===(pk.total||0) && (h.correctBlanks||0)===(pk.cb||0))) return;
+    const rec=packToRec(pk);
+    S.history.push(rec); seenSid.add(sid); added++;
+    (rec.detail||[]).forEach(d=>{ if(d.c<d.n) wrongAdd[d.id]=(wrongAdd[d.id]||0)+1; });
+    if(code && S.join && code===S.join.code){
+      if(!S.sent.some(x=>x.code===code && x.pack && x.pack.sid===pk.sid)) S.sent.push({code:code, pack:pk});
+    }
+  });
+  if(added){
+    S.history.sort((a,b)=>(a.ts||0)-(b.ts||0));
+    if(S.history.length>500) S.history=S.history.slice(-500);
+    Object.keys(wrongAdd).forEach(id=>{
+      if(!QM[id]) return;
+      const cur=S.wrong[id]||{n:0,ts:0};
+      cur.n=Math.max(cur.n||0, wrongAdd[id]);
+      if(!cur.ts) cur.ts=Date.now();
+      S.wrong[id]=cur;
+    });
+    if(S.sent.length>120) S.sent=S.sent.slice(-120);
+    try{ checkBadges(); }catch(e){}
+    save();
+  }
+  return added;
+}
+async function ensurePackArchive(code, pack){
+  if(pack.ar) return pack.ar;
+  try{
+    const ar=await dpCreate(JSON.stringify({a:'df8rec',v:1,code:code,r:pack}));
+    if(ar) pack.ar=ar;
+    return ar||'';
+  }catch(e){ return ''; }
+}
+let retryTimer=null;
+function scheduleRetry(){
+  if(retryTimer) return;
+  if(!S.join||!S.join.code) return;
+  retryTimer=setInterval(async()=>{
+    if(!S.join||!S.join.code||!S.pending.length){ clearInterval(retryTimer); retryTimer=null; return; }
+    if(document.hidden) return;
+    const n=await flushPending();
+    if(n){
+      if(V.view==='klass'||V.view==='home'||V.view==='board') render();
+      try{ syncMyHistory(S.join.code); }catch(e){}
+    }
+  }, 20000);
 }
 async function syncAfter(rec){
   if(!S.join||!S.join.code){ return; }
-  const el=$('#syncMsg'); if(el) el.textContent='☁️ 正在保存到云端（班级 '+S.join.code+'）…';
+  const code=S.join.code, nm=S.join.name;
+  const el=$('#syncMsg'); if(el){ el.textContent='☁️ 正在保存到云端（班级 '+code+'）…'; el.className='syncmsg'; }
   const pack=packRec(rec);
-  const ok=await postPack(S.join.code, pack);
-  S.sent.push({code:S.join.code,pack:pack}); if(S.sent.length>60) S.sent=S.sent.slice(-60);
-  if(!ok){ S.pending.push(pack); if(S.pending.length>50) S.pending=S.pending.slice(-50); }
+  S.sent.push({code:code,pack:pack}); if(S.sent.length>120) S.sent=S.sent.slice(-120);
   save();
-  if(ok){ try{ const ar=await dpCreate(JSON.stringify({a:'df8rec',v:1,code:S.join.code,r:pack})); const it=S.sent[S.sent.length-1]; if(ar&&it&&it.pack){ it.pack.ar=ar; save(); } }catch(e){} }
+  let ok=await postPack(code, pack);
+  if(!ok){
+    if(!S.pending.some(p=>p.sid===pack.sid)) S.pending.push(pack);
+    if(S.pending.length>50) S.pending=S.pending.slice(-50);
+    save();
+  }
+  /* 不论实时通道是否成功，都写一份 365 天个人存档；pack 带上 ar，补传时老师端也能定位存档 */
+  const ar=await ensurePackArchive(code, pack);
+  save();
+  if(!ok && ar){
+    ok=await postPack(code, pack);
+    if(ok){ S.pending=S.pending.filter(p=>p.sid!==pack.sid); save(); }
+  }
+  scheduleRetry();
   const el2=$('#syncMsg');
-  if(el2){ el2.textContent=ok?('☁️ 已同步并长期保存（'+S.join.code+' · '+S.join.name+'）'):'📴 未联网，已暂存本机，下次打开自动补传'; el2.className='syncmsg'+(ok?'':' off'); }
+  if(el2){
+    if(ok){ el2.textContent='☁️ 已同步并长期保存（'+code+' · '+nm+'）'; el2.className='syncmsg'; }
+    else if(ar){ el2.textContent='🟠 长期存档已保存，实时通道暂时连不上（'+syncLastErr+'）；已暂存本机，页面打开时每 20 秒自动补传'; el2.className='syncmsg off'; }
+    else { const on=(typeof navigator==='undefined'||navigator.onLine!==false); el2.textContent=(on?'⚠️ 云端通道连不上（'+syncLastErr+'）':'📴 当前离线')+'，已暂存本机；恢复网络后自动补传，也可先告诉老师稍后刷新后台'; el2.className='syncmsg off'; }
+  }
 }
-/* 学生再次打开页面时，把本机最近 3 天的记录重发一遍，刷新 12 小时实时窗口（不新建存档） */
+/* 学生再次打开页面时，把本机最近 7 天的记录重发一遍，刷新 12 小时实时窗口（不新建存档） */
 async function rebroadcastRecent(){
   if(!S.join||!S.join.code||!Array.isArray(S.sent)) return;
-  const cut=Date.now()-72*3600*1000;
-  const list=S.sent.filter(x=>x.code===S.join.code&&x.pack&&x.pack.ts>cut).slice(-4);
-  for(const x of list){ const ok=await postPack(S.join.code,x.pack); if(!ok) break; await archSleep(600); }
+  const cut=Date.now()-7*24*3600*1000;
+  const list=S.sent.filter(x=>x.code===S.join.code&&x.pack&&x.pack.ts>cut).slice(-6);
+  for(const x of list){ const ok=await postPack(S.join.code,x.pack); if(!ok) break; await archSleep(500); }
 }
+let flushingPending=false;
 async function flushPending(){
-  if(!S.join||!S.join.code||!S.pending.length) return;
-  const rest=[];
-  for(const pk of S.pending.slice(0,6)){ if(pk.n!==S.join.name) pk.n=S.join.name; const ok=await postPack(S.join.code, pk); if(!ok) rest.push(pk); }
-  S.pending=rest.concat(S.pending.slice(6)); save();
+  if(flushingPending||!S.join||!S.join.code||!S.pending.length) return 0;
+  flushingPending=true; let done=0;
+  try{
+    const code=S.join.code, rest=[];
+    for(const pk of S.pending.slice(0,8)){
+      if(pk.n!==S.join.name) pk.n=S.join.name;
+      if(!pk.ar) await ensurePackArchive(code, pk);
+      const ok=await postPack(code, pk);
+      if(ok) done++; else rest.push(pk);
+      await archSleep(180);
+    }
+    S.pending=rest.concat(S.pending.slice(8)); save();
+    if(done){
+      const el=$('#syncMsg'); if(el){ el.textContent='☁️ 已补传 '+done+' 条暂存记录（'+code+' · '+S.join.name+'）'; el.className='syncmsg'; }
+      const info=$('#mySyncInfo'); if(info) info.textContent='☁️ 已补传 '+done+' 条暂存记录';
+    }
+  } finally { flushingPending=false; }
+  return done;
+}
+let histSyncing=false, histPullAt=0;
+/* 学生端：按「班级码 + 姓名」从云端（实时记录 + 老师端 365 天存档）拉取自己的历史记录并合并回本机 */
+async function syncMyHistory(code){
+  if(!S.join||!S.join.code||!S.join.name) return 0;
+  code=code||S.join.code; if(code!==S.join.code) return 0;
+  if(histSyncing) return 0; histSyncing=true;
+  let added=0, err='';
+  try{
+    const packs=[];
+    try{
+      const res=await fetchClassBoard(code);
+      if(res && res.students){
+        const my=_normNm(S.join.name);
+        Object.keys(res.students).forEach(nm=>{
+          if(_normNm(nm)===my) (res.students[nm].sessions||[]).forEach(p=>packs.push(p));
+        });
+      }
+      if(res && res.archErr) err=res.archErr;
+    }catch(e){ err=(e&&e.message)||String(e); }
+    added=mergeRemotePacks(packs, code);
+    histPullAt=Date.now(); save();
+  } finally { histSyncing=false; }
+  const info=$('#mySyncInfo');
+  if(info) info.textContent=added?('✅ 已从云端同步 '+added+' 条历史记录'):(err?('⚠️ 云端历史暂时读取失败：'+err):'☁️ 云端历史已是最新');
+  if(added){
+    toast('已同步云端历史：新增 '+added+' 条记录');
+    if(V.view==='home'||V.view==='klass'||V.view==='board'||V.view==='profile') render();
+  }
+  return added;
+}
+/* 换设备/刚加入班级时，把本机已有的同班同名记录也补传到班级云端，避免只拉不传 */
+function queueLocalHistory(code, nm){
+  const key=_normNm(nm); let n=0;
+  S.history.forEach(h=>{
+    if(!h||!h.sid||_normNm(h.name)!==key) return;
+    if(S.sent.some(x=>x.code===code&&x.pack&&x.pack.sid===h.sid)) return;
+    if(S.pending.some(p=>p.sid===h.sid)) return;
+    const pk=packRec(h); pk.n=nm; pk.t='r';
+    S.sent.push({code:code,pack:pk}); S.pending.push(pk); n++;
+  });
+  if(S.sent.length>120) S.sent=S.sent.slice(-120);
+  if(S.pending.length>50) S.pending=S.pending.slice(-50);
+  if(n) save();
+  return n;
 }
 let pulling=false;
 async function pullKlass(code){
   if(pulling) return; pulling=true;
-  ui.pullInfo='同步中…'; if(V.view==='klass') render();
+  ui.pullInfo='同步中…'; if(V.view==='klass'||V.view==='admin') render();
+  let archAdded=0, netErr='', added=0, ptr=null;
   try{
-    const r=await fetch(SYNC_BASE+'df8c_'+code+'/json?poll=1&since=all',{cache:'no-store'});
-    if(!r.ok) throw new Error('HTTP '+r.status);
-    const text=await r.text();
-    if(!S.classes.some(c=>c.code===code)){ pulling=false; ui.pullInfo=''; if(V.view==='admin') render(); return; }
     const store=S.remote[code]||(S.remote[code]={students:{},syncedAt:0});
-    let added=0;
-    text.split('\n').forEach(l=>{
-      l=l.trim(); if(!l) return;
+    const mergePk=(pk)=>{
+      if(!pk||pk.t!=='r'||!pk.sid||!pk.n) return 0;
+      const nm=String(pk.n).trim();
+      const st=store.students[nm]||(store.students[nm]={name:nm,sessions:[]});
+      if(st.sessions.some(x=>String(x.sid)===String(pk.sid))) return 0;
+      st.sessions.push(pk); return 1;
+    };
+    /* 1) 实时频道（ntfy 仅保留约 12 小时）：读新记录 + 老师端存档指针 */
+    try{
+      const r=await fetchT(SYNC_BASE+'df8c_'+code+'/json?poll=1&since=all',{cache:'no-store'}, 15000);
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      const text=await r.text();
+      text.split('\n').forEach(l=>{
+        l=l.trim(); if(!l) return;
+        try{
+          const m=JSON.parse(l);
+          if(m.event!=='message'||!m.message) return;
+          const pk=JSON.parse(m.message);
+          if(pk.t==='r') added+=mergePk(pk);
+          else if(pk.t==='p' && pk.id && (!ptr || (pk.ts||0)>=(ptr.ts||0))) ptr=pk;
+        }catch(e){}
+      });
+    }catch(e){ netErr=(e&&e.name==='AbortError')?'连接超时':((e&&e.message)||'网络错误'); }
+    /* 2) 长期存档：即使实时频道过期/不可用，也从最新班级存档恢复（换设备打开后台也能看到） */
+    if(store.archive && store.archive.id && (!ptr || (store.archive.ts||0)>(ptr.ts||0))){ ptr={id:store.archive.id, ts:store.archive.ts}; }
+    const archId=(ptr&&ptr.id)||'';
+    if(archId && store._archMergedId!==archId){
       try{
-        const m=JSON.parse(l);
-        if(m.event!=='message'||!m.message) return;
-        const pk=JSON.parse(m.message);
-        if(pk.t!=='r'||!pk.sid||!pk.n) return;
-        const st=store.students[pk.n]||(store.students[pk.n]={name:pk.n,sessions:[]});
-        if(st.sessions.some(x=>x.sid===pk.sid)) return;
-        st.sessions.push(pk); added++;
-      }catch(e){}
-    });
+        const snap=await dpGetSnap(archId);
+        Object.keys(snap.students||{}).forEach(nm=>{
+          const st=store.students[nm]||(store.students[nm]={name:nm,sessions:[]});
+          (snap.students[nm]||[]).forEach(x=>{ if(x&&x.sid&&x.n&&!st.sessions.some(y=>String(y.sid)===String(x.sid))){ st.sessions.push(x); archAdded++; } });
+        });
+        store._archMergedId=archId; save();
+      }catch(e){ if(!netErr) netErr='存档读取失败：'+((e&&e.message)||e); }
+    }
+    if(added>0) store._dirty=true;
     Object.values(store.students).forEach(st=>st.sessions.sort((a,b)=>a.ts-b.ts));
     store.syncedAt=Date.now(); save();
-    ui.pullInfo = added? ('✅ 新增 '+added+' 条记录'):'✅ 已是最新';
+    const total=added+archAdded;
+    const mine=S.classes.some(c=>c.code===code);
+    if(!mine){ ui.pullInfo=''; }
+    else if(netErr && !total){ ui.pullInfo='⚠️ 同步失败：'+netErr+'（请检查网络后重试）'; }
+    else { ui.pullInfo = total? ('✅ 新增 '+total+' 条记录'+(netErr?'（实时通道异常，已从存档恢复）':'')):'✅ 已是最新'; }
     const ar=store.archive; const hasStu=Object.keys(store.students||{}).length>0;
-    if(hasStu && (added>0 || !ar || (Date.now()-(ar.ts||0))>30*86400000)){ setTimeout(()=>{ archiveClass(code); }, 500); }
-    else if(ar && Date.now()-(store.ptrAt||0)>6*3600000){
-      /* 无新记录也每 6 小时把存档编号重发一次，保证学生端能读到最新在线榜 */
-      postPack(code,{t:'p',v:1,code:code,id:ar.id,ts:ar.ts,cls:((S.classes.find(c=>c.code===code)||{}).name||'')}).then(ok=>{ if(ok){ store.ptrAt=Date.now(); save(); } });
+    if(hasStu && mine){
+      const stale=!ar || (Date.now()-(ar.ts||0))>24*3600*1000;
+      const throttle=Date.now()-(store._archTryAt||0)<60000;
+      if((stale || store._dirty) && !throttle){ store._archTryAt=Date.now(); save(); setTimeout(()=>{ archiveClass(code); }, 500); }
+      if(ar && Date.now()-(store.ptrAt||0)>6*3600*1000){
+        postPack(code,{t:'p',v:1,code:code,id:ar.id,ts:ar.ts,cls:((S.classes.find(c=>c.code===code)||{}).name||'')}).then(ok=>{ if(ok){ store.ptrAt=Date.now(); save(); } });
+      }
     }
   }catch(e){
-    ui.pullInfo='⚠️ 同步失败：'+e.message+'（请检查网络后重试）';
+    ui.pullInfo='⚠️ 同步失败：'+((e&&e.message)||e)+'（请检查网络后重试）';
   }
   pulling=false;
-  if(V.view==='klass'||V.view==='admin') render();
+  if(V.view==='klass'||V.view==='admin'||V.view==='board') render();
 }
 /* ==================== 长期存档（dpaste.com，30 天） ==================== */
 const ARCH_BASE='https://dpaste.com/';
@@ -2049,7 +2396,7 @@ function dpId(x){
 async function dpFetchRetry(url, opts){
   let r=null;
   for(let k=0;k<6;k++){
-    r=await fetch(url, opts);
+    r=await fetchT(url, opts, 20000);
     if(r.status===429){ await archSleep(1300); continue; }
     return r;
   }
@@ -2072,7 +2419,7 @@ const archSleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function archiveClass(code){
   if(archiving) return; const store=S.remote[code]; if(!store||!S.classes.some(c=>c.code===code)) return;
   if(!Object.keys(store.students||{}).length){ ui.archInfo='本班还没有学生记录，无需存档'; if(V.view==='admin') render(); return; }
-  archiving=true; ui.archInfo='正在长期存档…'; if(V.view==='admin') render();
+  archiving=true; store._archTryAt=Date.now(); ui.archInfo='正在长期存档…'; if(V.view==='admin') render();
   try{
     const studs={}; Object.values(store.students).forEach(st=>{ studs[st.name]=st.sessions; });
     const str=JSON.stringify({v:1,app:'df8',code:code,name:(S.classes.find(c=>c.code===code)||{}).name||'',ts:Date.now(),students:studs});
@@ -2087,11 +2434,11 @@ async function archiveClass(code){
     ui.archInfo='正在长期存档：写入存档索引…'; if(V.view==='admin') render();
     const head=JSON.stringify({a:'df8snap',i:0,n:parts.length,ids:ids,code:code,ts:Date.now(),d:parts[0]});
     const hid=await dpCreate(head);
-    store.archive={id:hid,ts:Date.now(),n:parts.length}; save();
+    store.archive={id:hid,ts:Date.now(),n:parts.length}; store._archMergedId=hid; store._dirty=false; save();
     /* 把存档编号发到班级频道，学生端打开积分榜即可读取本班最新在线数据 */
     try{ await postPack(code,{t:'p',v:1,code:code,id:hid,ts:Date.now(),cls:((S.classes.find(c=>c.code===code)||{}).name||'')}); store.ptrAt=Date.now(); save(); }catch(e){}
     ui.archInfo='✅ 已生成长期存档（保留 365 天）'; if(V.view==='admin') render();
-  }catch(e){ ui.archInfo='⚠️ 存档失败：'+((e&&e.message)||e); if(V.view==='admin') render(); }
+  }catch(e){ store._archTryAt=Date.now(); save(); ui.archInfo='⚠️ 存档失败：'+((e&&e.message)||e); if(V.view==='admin') render(); }
   archiving=false;
 }
 async function restoreArchive(code, input){
@@ -2171,8 +2518,9 @@ function renderKlass(){
     h+=`<div class="join-ok">
       <span class="tag o" style="font-size:15px">已加入 ${esc(cls?cls.name+' · ':'')}${esc(S.join.code)}</span>
       <span>姓名：<b>${esc(S.join.name)}</b></span>
-      <span class="muted small">${S.pending.length? '有 '+S.pending.length+' 条待补传，联网后自动上传':'每次小测 / 练习完成后会自动同步给老师'}</span>
+      <span class="muted small" id="mySyncInfo">${S.pending.length? '有 '+S.pending.length+' 条待补传，页面打开时每 20 秒自动重试并补传':'本机已存 '+S.history.length+' 条练习记录 · 同班同名换设备会自动从云端拉取合并'}</span>
       <span style="flex:1"></span>
+      <button class="btn ghost sm" data-act="myHistorySync">🔄 同步我的历史记录</button>
       <button class="btn ghost sm" data-act="leaveClass">退出 / 换班</button>
     </div>`;
   }else{
@@ -2200,7 +2548,7 @@ function renderAdmin(){
   h+=`<div class="card" style="margin-bottom:14px;padding:14px 18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
     <b style="font-size:15px">📷 手写 OCR（浏览器本机识别）</b>
     <span class="ocrstate" id="ocrBadge">本机手写识别 · 进入考试自动加载</span>
-    <span class="muted small">学生「考试模式」的「📷 拍整张答卷」支持 5 题写在一张纸上一次拍照、一次识别并按题号自动对应到各题（不会的写题号空着即可），在各自手机/电脑浏览器里本机完成（开源 PaddleOCR 模型随网页自动加载，首次约 15MB 后缓存），无需安装软件、无需老师电脑常开；照片不上传服务器；识别失败时也可单拍某题或改用键盘输入。</span>
+    <span class="muted small">学生「考试模式」的「📷 拍整张答卷」支持 5 题写在一张纸上一次拍照、一次识别并按题号自动对应到各题（不会的写题号空着即可），在各自手机/电脑浏览器里本机完成（开源 PaddleOCR 模型随网页自动加载，首次约 15MB 后缓存），无需安装软件、无需老师电脑常开；照片不上传服务器；识别时会自动裁到字迹、增强对比并尝试自动摆正方向，识别失败时也可单拍某题或改用键盘输入。建议学生用黑色/深色笔、字写大写工整，尽量不用红笔草书。</span>
   </div>`;
   /* ---- 后台密码 ---- */
   h+=`<div class="card" style="margin-bottom:14px;padding:14px 18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
@@ -2389,26 +2737,28 @@ async function dpGetSnap(id){
   if(head.students) return head;
   throw new Error('这不是本应用的存档');
 }
-/* 学生端：从班级频道（12 小时实时记录）+ 老师端 365 天云端存档 汇总本班在线数据 */
+/* 学生端：从班级频道（12 小时实时记录）+ 老师端 365 天云端存档 汇总本班在线数据；同时返回原始 sessions 供个人历史同步 */
 async function fetchClassBoard(code){
   const students={};
-  const add=(pk)=>{ if(pk.t!=='r'||!pk.sid||!pk.n) return; const st=students[pk.n]||(students[pk.n]={name:pk.n,sessions:[]}); if(!st.sessions.some(x=>x.sid===pk.sid)) st.sessions.push(pk); };
-  let ptr=null, online=false;
+  const add=(pk)=>{ if(!pk||pk.t!=='r'||!pk.sid||!pk.n) return; const nm=String(pk.n).trim(); const st=students[nm]||(students[nm]={name:nm,sessions:[]}); if(!st.sessions.some(x=>String(x.sid)===String(pk.sid))) st.sessions.push(pk); };
+  let ptr=null, online=false, netErr='';
   try{
-    const r=await fetch(SYNC_BASE+'df8c_'+code+'/json?poll=1&since=all',{cache:'no-store'});
+    const r=await fetchT(SYNC_BASE+'df8c_'+code+'/json?poll=1&since=all',{cache:'no-store'},15000);
     if(r.ok){ online=true; (await r.text()).split('\n').forEach(l=>{ try{ const m=JSON.parse(l); if(m.event!=='message'||!m.message) return; const pk=JSON.parse(m.message); if(pk.t==='r') add(pk); else if(pk.t==='p'&&pk.id){ if(!ptr||(pk.ts||0)>=(ptr.ts||0)) ptr=pk; } }catch(e){} }); }
-  }catch(e){}
+    else netErr='HTTP '+r.status;
+  }catch(e){ netErr=(e&&e.name==='AbortError')?'连接超时':((e&&e.message)||'网络错误'); }
   const cached=S.boardCache[code]||{};
   const pid=(ptr&&ptr.id)||cached.archId||'';
   let fromArch=false, archErr='', an=0;
   if(pid){
     try{
       const snap=await dpGetSnap(pid);
-      Object.keys(snap.students||{}).forEach(nm=>{ const st=students[nm]||(students[nm]={name:nm,sessions:[]}); (snap.students[nm]||[]).forEach(x=>{ if(x&&x.sid&&!st.sessions.some(y=>y.sid===x.sid)) st.sessions.push(x); }); });
+      Object.keys(snap.students||{}).forEach(nm=>{ const st=students[nm]||(students[nm]={name:nm,sessions:[]}); (snap.students[nm]||[]).forEach(x=>{ if(x&&x.sid&&!st.sessions.some(y=>String(y.sid)===String(x.sid))) st.sessions.push(x); }); });
       fromArch=true; an=snap.ts||Date.now();
     }catch(e){ archErr=(e&&e.message)||String(e); }
   }
-  return {rows:classRows(students), archId:fromArch?pid:'', cls:(ptr&&ptr.cls)||cached.cls||'', fromArch, archErr, online, snapTs:an};
+  Object.values(students).forEach(st=>st.sessions.sort((a,b)=>a.ts-b.ts));
+  return {rows:classRows(students), students:students, archId:fromArch?pid:'', cls:(ptr&&ptr.cls)||cached.cls||'', fromArch, archErr:(archErr||netErr), online, snapTs:an};
 }
 async function refreshBoard(){
   if(boardBusy) return;
@@ -2703,6 +3053,17 @@ document.addEventListener('click',e=>{
     case 'examPhoto': { const inp=document.getElementById('exin_'+el.dataset.qi); if(inp) inp.click(); break; }
     case 'examBatchPhoto': { const inp=$('#exBatchInput'); if(inp) inp.click(); break; }
     case 'examSample': examSample(); break;
+    case 'myHistorySync': {
+      if(!S.join||!S.join.code){ toast('请先输入班级码和姓名加入班级'); break; }
+      (async()=>{
+        const info=$('#mySyncInfo'); if(info) info.textContent='☁️ 正在补传暂存并同步云端历史…';
+        toast('正在同步云端历史记录…');
+        await flushPending();
+        const n=await syncMyHistory(S.join.code);
+        if(!n) toast('云端历史已是最新（本机共 '+S.history.length+' 条记录）');
+      })();
+      break;
+    }
     case 'examKbd': examKbd(+el.dataset.qi); break;
     case 'gateCancel': gatePending=null; closeModal(); break;
     case 'gateTrial': {
@@ -2715,13 +3076,16 @@ document.addEventListener('click',e=>{
       if(!/^[A-Z0-9]{6}$/.test(code)){ toast('班级码是 6 位字母数字，请问老师'); const i=$('#gateCode'); if(i) i.focus(); break; }
       if(!nm){ toast('请填写姓名'); const i=$('#gateName'); if(i) i.focus(); break; }
       S.join={code,name:nm}; S.name=nm; save(); const run=gatePending; gatePending=null; closeModal();
-      toast('已登记：'+nm+' · 班级 '+code); flushPending(); if(run) run(); break;
+      toast('已登记：'+nm+' · 班级 '+code);
+      queueLocalHistory(code,nm); flushPending(); scheduleRetry(); setTimeout(()=>syncMyHistory(code), 350);
+      if(run) run(); break;
     }
     case 'joinClass': {
       const code=($('#joinCode').value||'').trim().toUpperCase(); const nm=($('#joinName').value||'').trim();
       if(!/^[A-Z0-9]{6}$/.test(code)){ toast('班级码是 6 位字母数字'); break; }
       if(!nm){ toast('请填写姓名'); break; }
-      S.join={code,name:nm}; S.name=nm; save(); render(); toast('已加入班级 '+code); flushPending(); break;
+      S.join={code,name:nm}; S.name=nm; save(); render(); toast('已加入班级 '+code);
+      queueLocalHistory(code,nm); flushPending(); scheduleRetry(); setTimeout(()=>syncMyHistory(code), 350); break;
     }
     case 'leaveClass': { if(confirm('退出班级后不再同步成绩，确定吗？')){ S.join=null; save(); render(); } break; }
     case 'noop': break;
@@ -2864,8 +3228,15 @@ document.addEventListener('input',e=>{
 
 /* ==================== 启动 ==================== */
 render();
-if(S.join&&S.join.code){ if(S.pending.length) setTimeout(flushPending,800); setTimeout(rebroadcastRecent,1500); }
+if(S.join&&S.join.code){
+  if(S.pending.length) setTimeout(flushPending,600);
+  scheduleRetry();
+  setTimeout(rebroadcastRecent,1200);
+  setTimeout(()=>{ flushPending(); syncMyHistory(S.join.code); }, 2000);
+}
 if(S.teacherCode&&S.classes.some(c=>c.code===S.teacherCode)) setTimeout(()=>pullKlass(S.teacherCode), 1200);
+window.addEventListener('online', ()=>{ if(S.join&&S.join.code){ flushPending().then(()=>syncMyHistory(S.join.code)); } });
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && S.join&&S.join.code){ if(S.pending.length) flushPending(); if(Date.now()-histPullAt>60000) syncMyHistory(S.join.code); } });
 </script>
 </body>
 </html>
