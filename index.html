@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>道法填空闯关 · 七上—九上（全册）</title>
+<title>初中道法填空题闯关游戏</title>
+<meta name="description" content="适用于深圳地区 · 初中道德与法治填空闯关练习">
 <style>
 :root{
   --cream:#FFF7EC; --cream2:#FFF1DF; --ink:#4A3A30; --ink2:#8C7A6C; --ink3:#B6A495;
@@ -44,10 +45,10 @@ input{font-family:inherit}
 
 /* ---------- home ---------- */
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
-.brand{display:flex;align-items:center;gap:12px}
-.logo{width:56px;height:56px;border-radius:18px;background:linear-gradient(135deg,#FFE0B8,#FFB27A);display:grid;place-items:center;font-size:30px;transform:rotate(-5deg);box-shadow:0 8px 18px rgba(255,150,90,.3)}
-.brand h1{margin:0;font-size:26px;letter-spacing:1px}
-.brand p{margin:0;font-size:13px;color:var(--ink2)}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.logo{width:56px;height:56px;border-radius:18px;background:linear-gradient(135deg,#FFE0B8,#FFB27A);display:grid;place-items:center;font-size:30px;transform:rotate(-5deg);box-shadow:0 8px 18px rgba(255,150,90,.3);flex:0 0 auto}
+.brand h1{margin:0;font-size:24px;letter-spacing:.5px;line-height:1.25}
+.brand p{margin:2px 0 0;font-size:13px;color:var(--ink2);line-height:1.4}
 .userchip{display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid var(--line);padding:9px 16px;border-radius:999px;font-weight:700;box-shadow:0 4px 12px rgba(206,138,88,.10);cursor:pointer}
 .userchip:hover{border-color:var(--peach)}
 .hero{display:flex;align-items:center;justify-content:space-between;gap:18px;background:linear-gradient(120deg,#FFF3E2,#FFE8D2 55%,#FFE0D6);border:1px solid #FFE1C6;margin-bottom:16px;padding:24px 28px}
@@ -508,7 +509,8 @@ input{font-family:inherit}
   .rgrid{grid-template-columns:repeat(2,1fr)}
   .podium{grid-template-columns:1fr}
   .qcard{padding:22px 18px}
-  .brand h1{font-size:21px}
+  .brand h1{font-size:18.5px;letter-spacing:0}
+  .brand p{font-size:12px}
   .hero .mascot{font-size:52px}
   .actions{grid-template-columns:repeat(2,1fr)}
   .act.span2{grid-column:span 1}
@@ -798,7 +800,7 @@ function renderHome(){
   const goalPct = Math.min(100, Math.round(st.todayN/10*100));
   return `
   <div class="topbar">
-    <div class="brand"><div class="logo">📖</div><div><h1>道法填空闯关</h1><p>初中道德与法治 · 人教版新教材 · ${Q_TOTAL} 道单空题（${SRC_TOTAL} 道原题变式）</p></div></div>
+    <div class="brand"><div class="logo">📖</div><div><h1>初中道法填空题闯关游戏</h1><p>适用于深圳地区 · 初中道德与法治 · ${Q_TOTAL} 道单空题（${SRC_TOTAL} 道原题变式）</p></div></div>
     <button class="userchip" data-act="editProfile">${S.avatar} <span>${esc(name)}</span> ✎</button>
   </div>
   <div class="card hero">
