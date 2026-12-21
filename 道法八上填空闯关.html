@@ -2130,7 +2130,7 @@ function examSample(){
 }
 
 /* ==================== 班级空间（跨设备同步） ==================== */
-const SYNC_BASE='https://ntfy.sh/';
+const SYNC_BASE='https://ntfy.envs.net/';
 function newSid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 function genCode(){ const cs='ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let o=''; for(let i=0;i<6;i++) o+=cs[Math.floor(Math.random()*cs.length)]; return o; }
 function packRec(rec){
@@ -2148,7 +2148,7 @@ async function fetchT(url, opts, ms){
 }
 async function postPack(code, pack){
   try{
-    const r=await fetchT(SYNC_BASE+'df8c_'+code,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(pack)}, 9000);
+    const r=await fetchT(SYNC_BASE+'df8c_'+code,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(pack)}, 12000);
     if(!r.ok){ syncLastErr='HTTP '+r.status; return false; }
     return true;
   }catch(e){ syncLastErr=(e&&e.name==='AbortError')?'连接超时':((e&&e.message)||'网络错误'); return false; }
