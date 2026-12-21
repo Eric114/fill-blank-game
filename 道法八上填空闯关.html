@@ -469,6 +469,29 @@ input{font-family:inherit}
 .exam .pstem .blk{font-size:.94em;min-width:4.2em;padding:3px 10px;background:#FFFBF6}
 .exam .pstem .blk.ocrfill{background:#E9F8F4;border-bottom-color:#7FCDBB;color:#17695C}
 .paper-sub{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+/* 考试模式：整张答卷一次拍照识别 */
+.batchcard{display:flex;gap:13px;align-items:flex-start;background:#fff;border:1.5px solid #BFE6DD;border-radius:18px;padding:14px 16px;margin:0 0 12px;box-shadow:0 6px 16px rgba(63,182,163,.10)}
+.batchcard .bc-ico{width:46px;height:46px;flex:none;border-radius:14px;background:#E9F8F4;display:grid;place-items:center;font-size:24px}
+.batchcard .bc-main{flex:1;min-width:0}
+.batchcard .bc-main .bc-title{display:block;font-size:15.5px;font-weight:900;color:#1F6F62;margin-bottom:2px}
+.batchcard .bc-main .bc-desc{display:block;font-size:13px;color:var(--ink2);line-height:1.7}
+.batchcard .bc-main .bc-eg{display:inline-block;margin-top:4px;font-size:12.5px;font-weight:700;color:#8C6A52;background:#FFF7EC;border-radius:8px;padding:2px 8px;line-height:1.7}
+.bc-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:9px}
+.ebtn.big{padding:10px 18px;font-size:15.5px;background:linear-gradient(135deg,#3FB6A3,#2E9A8B);color:#fff;border-color:#2E9A8B;box-shadow:0 6px 14px rgba(46,154,139,.28)}
+.ebtn.big:hover{background:linear-gradient(135deg,#36A898,#278C7E);border-color:#278C7E}
+.ebtn.mini{padding:4px 10px;font-size:12.5px;border-radius:9px;background:#F7F4EF;color:#8C7A6C;border-color:#EADFD4}
+.ebtn.mini:hover{background:#F1E9E0;border-color:#DFC7AF}
+.ekbd.mini{font-size:12.5px}
+.eprev.batch{max-width:260px;max-height:220px;margin-top:8px}
+.pq.ocr-blank{background:#FFFBF4}
+.sample-sheet{background:#FFFDF8;border:2px dashed #D9C7B4;border-radius:16px;padding:14px 16px;margin:12px 0;line-height:2.1;font-family:"Kaiti SC","KaiTi","STKaiti","Microsoft YaHei",cursive,serif}
+.sample-sheet .ss-title{font-size:12.5px;color:#A28B77;font-weight:800;letter-spacing:.5px;margin-bottom:4px;font-family:"Microsoft YaHei",sans-serif}
+.ss-row{display:flex;gap:10px;font-size:19px;color:#3B2F28;border-bottom:1px dashed #E8DBCB;padding:2px 0}
+.ss-num{font-weight:900;color:#D2672A;min-width:26px}
+.ss-hand{font-weight:600;letter-spacing:1px}
+.ss-hand.blank{color:#B8A594;font-size:13.5px;font-family:"Microsoft YaHei",sans-serif;font-weight:700}
+.sample-tips{margin:10px 0 16px;padding-left:20px;font-size:13.5px;line-height:1.9;color:var(--ink2)}
+.sample-tips b{color:var(--ink)}
 @media (max-width:820px){
   .modegrid{grid-template-columns:1fr}
   .modesw{grid-template-columns:1fr}
@@ -801,7 +824,7 @@ function renderHome(){
       : `<button class="act joinmain" data-act="go" data-v="klass"><div class="ic" style="background:#FFF3E6">🏫</div><div><b>班级空间<span class="jtag">先登记</span></b><span>${trialLeft()>0?`还没登记班级和姓名 · 可先试玩 ${trialLeft()} 次 · 登记后成绩同步老师、进本班排行榜`:'试玩次数已用完 · 请先登记班级和姓名再开始'}</span></div><span style="margin-left:auto;font-size:24px;color:#E08A5A">›</span></button>`}
   </div>
   <div class="modegrid">
-    <button class="act exam" data-act="goMode" data-m="exam"><div class="ic">📝</div><div style="flex:1;min-width:0"><b>考试模式 · 5 题限时训练</b><span>整卷同页 · 题号 1–5 按教材目录顺序 · 手写拍照识别优先</span><div class="mpills"><i>✍️ 手写优先</i><i>⏱️ 3 / 5 分钟</i><i>⌨️ 键盘辅助</i></div></div></button>
+    <button class="act exam" data-act="goMode" data-m="exam"><div class="ic">📝</div><div style="flex:1;min-width:0"><b>考试模式 · 5 题限时训练</b><span>整卷同页 · 题号 1–5 按教材目录顺序 · 整张答卷拍照一次识别</span><div class="mpills"><i>✍️ 手写优先</i><i>⏱️ 3 / 5 分钟</i><i>⌨️ 键盘辅助</i></div></div></button>
     <button class="act single" data-act="goMode" data-m="single"><div class="ic">⚡</div><div style="flex:1;min-width:0"><b>单项闯关 · 逐题练习</b><span>一题一提交即时判分 · 连击积分 · 错题进记忆曲线</span><div class="mpills"><i>🔥 连击</i><i>🧠 记忆曲线</i><i>📕 错题本</i></div></div></button>
   </div>
   <div class="actions">
@@ -816,7 +839,7 @@ function renderHome(){
     <div class="bar"><i style="width:${goalPct}%"></i></div>
     <div class="muted small" style="white-space:nowrap">已练 ${st.todayN} / 10 题</div>
   </div>
-  <div class="footnote">题库来源：${esc(BANK.meta.source||'')} · 教材：${esc(BANK.meta.edition)}<br>学习数据默认保存在本机浏览器；加入「班级空间」后，每次练习可跨设备同步给老师。<br>考试模式的手写拍照识别在浏览器本机完成（开源 PaddleOCR 模型，首次自动加载约 15MB 后缓存），照片不上传服务器；识别结果可修改，也可随时改用键盘输入。</div>`;
+  <div class="footnote">题库来源：${esc(BANK.meta.source||'')} · 教材：${esc(BANK.meta.edition)}<br>学习数据默认保存在本机浏览器；加入「班级空间」后，每次练习可跨设备同步给老师。<br>考试模式支持整张答卷一次拍照、5 题一起识别（每题一行、先写题号，不会的也写题号空着），识别在浏览器本机完成（开源 PaddleOCR 模型，首次自动加载约 15MB 后缓存），照片不上传服务器；识别结果可修改，也可随时改用键盘输入。</div>`;
 }
 
 /* ==================== 范围选择 ==================== */
@@ -903,7 +926,7 @@ function renderSetup(){
       <button class="${lim===5?'on':''}" data-act="lim" data-m="5">⏱️ 5 分钟</button>
       <button class="${lim===0?'on':''}" data-act="lim" data-m="0">不限时</button>
     </div><span class="muted small">${lim?`限时 ${lim} 分钟，时间到自动交卷`:'不限时，写好随时交卷'}</span></div>
-    <div class="paper-tip">✍️ <b>手写优先</b>：在纸上写好每道题的答案 → 点题目下方的「📷 拍手写答案」，自动识别填入空格；识别结果可修改，也可以随时点「⌨️ 改用键盘输入」。<span class="ocrstate" id="ocrBadge" style="margin-left:6px">本机手写识别 · 进入考试自动加载</span></div>`;
+    <div class="paper-tip">✍️ <b>手写优先</b>：把 5 道题的答案写在同一张纸上（每题一行、先写题号；不会的也写题号空着）→ 开始后点一次「📷 拍整张答卷」，5 题一起识别并自动对应到各题；识别结果可修改，也可以随时点「⌨️ 键盘输入」。<button class="ekbd" data-act="examSample" style="margin-left:6px">📝 查看书写样例</button><span class="ocrstate" id="ocrBadge" style="margin-left:6px">本机手写识别 · 进入考试自动加载</span></div>`;
   }else{
     optHtml=`
     <div class="optrow"><h3>题量</h3><div class="seg">
@@ -921,7 +944,7 @@ function renderSetup(){
   return `
   <div class="pagehead"><button class="iconbtn" data-act="go" data-v="home">←</button><h2>选择练习模式与范围</h2></div>
   <div class="modesw">
-    <button class="modebtn exam ${isExam?'on':''}" data-act="setMode" data-m="exam"><b>📝 考试模式 · 5 题限时训练</b><span>整卷同页显示 · 题号按教材目录顺序 · 手写拍照识别优先 · 3 / 5 分钟倒计时</span></button>
+    <button class="modebtn exam ${isExam?'on':''}" data-act="setMode" data-m="exam"><b>📝 考试模式 · 5 题限时训练</b><span>整卷同页显示 · 题号按教材目录顺序 · 整张答卷拍照一次识别 · 3 / 5 分钟倒计时</span></button>
     <button class="modebtn single ${!isExam?'on':''}" data-act="setMode" data-m="single"><b>⚡ 单项闯关 · 逐题练习</b><span>一题一提交 · 即时判分 · 连击加分 · 错题自动进入记忆曲线</span></button>
   </div>
   ${scopeHTMLWithBar()}
@@ -1205,7 +1228,7 @@ function paperStart(pool, opts){
   let ids=opts.ids?sortByBook(opts.ids):pickExamBalanced(pool, 5);
   ids=sortByBook(ids).slice(0,5);   /* 题号 1–5 严格按教材目录顺序（单元→课→框题→原题），不打乱 */
   const limMin=opts.lim!==undefined?opts.lim:(ui.lim[5]===undefined?5:ui.lim[5]);
-  P={items:ids.map(id=>QM[id]).filter(Boolean), lim:limMin*60, limMin:limMin, t0:Date.now(), submitted:false, res:null, pool:pool.slice(), rangeLabel:opts.rangeLabel||rangeLabel(), ocr:{}, kbd:{}};
+  P={items:ids.map(id=>QM[id]).filter(Boolean), lim:limMin*60, limMin:limMin, t0:Date.now(), submitted:false, res:null, pool:pool.slice(), rangeLabel:opts.rangeLabel||rangeLabel(), ocr:{}, kbd:{}, batch:{}};
   LAST2=null;
   closeModal();
   go('paper');
@@ -1236,7 +1259,23 @@ function renderPaper(){
     <span class="ct-ico">📄</span>
     <div class="ct-mid"><div class="ct-top"><span class="ct-label">不限时</span><span class="ct-msg">不设倒计时，想好再交卷</span></div></div>
   </div>`}
-  <div class="exam-banner">✍️ <b>手写优先</b>：先在纸上写好每道题的答案 → 点题目下方的「📷 拍手写答案」自动识别填入空格；识别结果可修改，也可以随时点「⌨️ 改用键盘输入」。<span class="ocrstate" id="ocrBadge" style="margin-left:4px">正在连接识别助手…</span></div>
+  <div class="exam-banner">✍️ <b>手写优先</b>：把 5 道题的答案写在同一张纸上（每题一行、行首先写题号；不会的也写题号、后面空着）→ 点一次「📷 拍整张答卷」就能 <b>5 题一起识别</b>并自动对应到各题；也可以随时点「⌨️ 键盘输入」。<button class="ekbd" data-act="examSample" style="margin-left:6px">📝 查看书写样例</button></div>
+  ${(()=>{ const bt=P.batch||{}; return `<div class="batchcard" id="batchCard">
+    <div class="bc-ico">📷</div>
+    <div class="bc-main">
+      <b class="bc-title">整张答卷 · 一次识别 5 题</b>
+      <span class="bc-desc">把 5 道题写在一张纸上：<b>一题一行，行首写题号</b>（1. 2. 3. 4. 5.）；不会的题也写题号、后面空着，系统会自动跳过并留空。拍一张照片就行，不用一道一道拍。</span>
+      <span class="bc-eg">样例：1. 个人　2. 人民法院　3. （空着只写 3.）　4. 爱国主义　5. 遵守宪法和法律</span>
+      <div class="bc-actions">
+        <button class="ebtn big" data-act="examBatchPhoto" id="ebBatchBtn">${bt.img?'🔄 重拍整张答卷（5 题一起识别）':'📷 拍整张答卷（5 题一起识别）'}</button>
+        <input type="file" accept="image/*" capture="environment" id="exBatchInput" style="display:none">
+        <button class="ekbd" data-act="examSample">📝 书写样例</button>
+        <span class="ocrstate ${OE.status==='ready'?'on':''}" id="ocrBadge">${ocrBadgeText()}</span>
+      </div>
+      <div class="eocrmsg ${bt.state==='ok'?'ok':(bt.state==='err'?'err':(bt.state==='load'?'load':''))}" id="batchMsg">${bt.msg?esc(bt.msg):''}</div>
+      <img class="eprev batch ${bt.img?'show':''}" id="batchPrev" src="${bt.img||''}" alt="整张答卷照片">
+    </div>
+  </div>`; })()}
   <div class="paper exam" id="examPaper">
     <div class="paper-head">
       <div><div class="pt">${esc(paperHeadTitle(P.items))} · 考试模式 · 5 题限时训练</div>
@@ -1250,10 +1289,9 @@ function renderPaper(){
       <div class="pqbody">
         <div class="pstem">${paperBlanks(q,i)}</div>
         <div class="eocrbar" id="ebar_${i}">
-          <button class="ebtn" data-act="examPhoto" data-qi="${i}" id="ebtn_${i}">${cur.img?'📷 重拍这个答案':'📷 拍手写答案'}</button>
+          <button class="ebtn mini" data-act="examPhoto" data-qi="${i}" id="ebtn_${i}">${cur.img?'📷 重拍这题':'📷 只拍这题'}</button>
           <input type="file" accept="image/*" capture="environment" id="exin_${i}" data-qi="${i}" style="display:none">
-          <span class="etag">🖊️ 手写优先</span>
-          <button class="ekbd" data-act="examKbd" data-qi="${i}">⌨️ 改用键盘输入</button>
+          <button class="ekbd mini" data-act="examKbd" data-qi="${i}">⌨️ 键盘输入</button>
         </div>
         <div class="eocrmsg ${cur.state==='ok'?'ok':(cur.state==='err'?'err':(cur.state==='load'?'load':''))}" id="emsg_${i}">${cur.msg?esc(cur.msg):''}</div>
         <img class="eprev ${cur.img?'show':''}" id="eprev_${i}" src="${cur.img||''}" alt="手写答案照片">
@@ -1571,7 +1609,7 @@ function _ocrCanvas(img, maxSide){
 function _ocrPad32(v){ return Math.max(32, Math.ceil(v/32)*32); }
 /* 文字检测：输出图片中每一行文字的矩形框（原图像素坐标） */
 async function ocrDetect(img){
-  const ort=window.ort; const c=_ocrCanvas(img, 800);
+  const ort=window.ort; const c=_ocrCanvas(img, 1000);
   const W=_ocrPad32(c.width), H=_ocrPad32(c.height);
   const cc=document.createElement('canvas'); cc.width=W; cc.height=H;
   const g=cc.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.drawImage(c,0,0);
@@ -1584,7 +1622,7 @@ async function ocrDetect(img){
   }
   const out=await OE.det.run({[OE.det.inputNames[0]]: new ort.Tensor('float32', f, [1,3,H,W])});
   const o=out[OE.det.outputNames[0]]; const oh=o.dims[2], ow=o.dims[3], d=o.data;
-  const bin=new Uint8Array(oh*ow), seen=new Uint8Array(oh*ow), stack=new Int32Array(oh*ow); const TH=0.3;
+  const bin=new Uint8Array(oh*ow), seen=new Uint8Array(oh*ow), stack=new Int32Array(oh*ow); const TH=0.22;
   for(let i=0;i<oh*ow;i++) bin[i]=d[i]>TH?1:0;
   const iw=img.naturalWidth||img.width, ih=img.naturalHeight||img.height;
   const sx=iw/c.width, sy=ih/c.height;
@@ -1609,7 +1647,7 @@ async function ocrDetect(img){
     boxes.push({x:Math.max(0,(x0-padX)*sx), y:Math.max(0,(y0-padY)*sy), w:Math.min(iw,(bw+2*padX)*sx), h:Math.min(ih,(bh+2*padY)*sy), score:sum/area});
   }
   boxes.sort((a,b)=>(a.y-b.y)||(a.x-b.x));
-  return boxes.slice(0,8);
+  return boxes.slice(0,16);
 }
 /* 找不到检测框时的兜底：直接框出整张图里的深色墨迹区域 */
 function ocrInkBBox(img){
@@ -1665,14 +1703,16 @@ async function ocrRecognize(img){
   }
   return {ok:true, lines:lines};
 }
-function compressImage(file){
+function compressImage(file, maxSide){
+  maxSide=maxSide||1200;
   return new Promise((resolve,reject)=>{
     const url=URL.createObjectURL(file); const img=new Image();
     img.onload=()=>{ try{
-      const draw=(maxSide,q)=>{ const sc=Math.min(1,maxSide/Math.max(img.width,img.height)); const w=Math.max(1,Math.round(img.width*sc)), h=Math.max(1,Math.round(img.height*sc)); const cv=document.createElement('canvas'); cv.width=w; cv.height=h; const cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,w,h); cx.drawImage(img,0,0,w,h); return cv.toDataURL('image/jpeg',q); };
-      let d=draw(1200,0.78);
-      if(d.length>520000) d=draw(1000,0.68);
-      if(d.length>520000) d=draw(820,0.6);
+      const draw=(ms,q)=>{ const sc=Math.min(1,ms/Math.max(img.width,img.height)); const w=Math.max(1,Math.round(img.width*sc)), h=Math.max(1,Math.round(img.height*sc)); const cv=document.createElement('canvas'); cv.width=w; cv.height=h; const cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,w,h); cx.drawImage(img,0,0,w,h); return cv.toDataURL('image/jpeg',q); };
+      const big=maxSide>1200, limit=big?950000:520000;
+      let d=draw(maxSide, big?0.84:0.78);
+      if(d.length>limit) d=draw(Math.round(maxSide*(big?0.84:0.833)), big?0.74:0.68);
+      if(d.length>limit) d=draw(Math.round(maxSide*(big?0.68:0.683)), big?0.64:0.6);
       URL.revokeObjectURL(url); resolve(d);
     }catch(e){ URL.revokeObjectURL(url); reject(e); } };
     img.onerror=()=>{ URL.revokeObjectURL(url); reject(new Error('图片读取失败')); };
@@ -1706,7 +1746,7 @@ async function examOcrFile(qi, file){
   P.ocr[qi]=Object.assign(P.ocr[qi]||{}, {img:imgUrl});
   if(prev && imgUrl){ prev.src=imgUrl; prev.classList.add('show'); }
   if(btn){ btn.disabled=true; btn.textContent='🔍 识别中…'; }
-  const resetBtn=()=>{ if(btn){ btn.disabled=false; btn.textContent=(prev&&prev.classList.contains('show'))?'📷 重拍这个答案':'📷 拍手写答案'; } };
+  const resetBtn=()=>{ if(btn){ btn.disabled=false; btn.textContent=(prev&&prev.classList.contains('show'))?'📷 重拍这题':'📷 只拍这题'; } };
   let alive=true;
   const ping=setInterval(()=>{ if(!alive) return; if(OE.status==='loading' && P && !P.submitted && P.items[qi] && P.ocr[qi]){ setMsg('load', '⏳ '+ocrStageLine()); } }, 350);
   const stop=()=>{ alive=false; clearInterval(ping); };
@@ -1755,6 +1795,169 @@ function examKbd(qi){
   if(P){ P.kbd[qi]=true; }
   const msgEl=document.getElementById('emsg_'+qi);
   if(msgEl && (!msgEl.textContent || msgEl.className.indexOf('err')>=0)){ msgEl.className='eocrmsg'; msgEl.textContent='⌨️ 键盘输入：直接打字即可；填完按回车跳到下一题。'; }
+}
+/* ===== 整张答卷一次识别：按题号把各题答案对号入座 ===== */
+function _ocrD(ch){ return ({'１':'1','２':'2','３':'3','４':'4','５':'5','６':'6','７':'7','８':'8','９':'9','０':'0'})[ch]||ch; }
+/* 把 OCR 识别出的多行文字解析成 {out:{题号下标:{text,blank,fallback}}, matched, fallback} */
+function parseExamSheet(lines, n){
+  const rawList=(lines||[]).map(l=>String(l&&typeof l==='object'?(l.text||''):l||'').trim()).filter(Boolean);
+  const out={}; let matched=0;
+  rawList.forEach(raw=>{
+    let s=raw.replace(/\s+/g,' ').trim();
+    s=s.replace(/^[•·●○\-—_*\s]+/,'');
+    let num=0, rest='';
+    let m=s.match(/^[（(【\[]?\s*([1-9１-９])\s*[)）\]】.、．,，。:：\-—]\s*(.*)$/);
+    if(!m) m=s.match(/^第?\s*([1-9１-９])\s*题\s*[.、．:：)）]?\s*(.*)$/);
+    if(!m) m=s.match(/^[（(【\[]?\s*([1-9１-９])\s*(?=[\u4e00-\u9fff])(.*)$/);
+    if(m){ num=parseInt(_ocrD(m[1]),10); rest=m[2]||''; }
+    if(!m){
+      /* 只有题号、没有答案（如只写“4.”且 OCR 把点丢了只剩“4”）→ 视为该题留空 */
+      let md=s.match(/^[（(【\[]?\s*([1-9１-９])\s*[)）\]】]?$/);
+      if(md){ num=parseInt(_ocrD(md[1]),10); rest=''; }
+      else {
+        let mc=s.match(/^[（(【\[]?\s*([一二三四五])\s*[.、．。:：)）]\s*(.*)$/);
+        if(mc){ num='一二三四五'.indexOf(mc[1])+1; rest=mc[2]||''; }
+        else {
+          let ml=s.match(/^[（(]?\s*[lI|]\s*[.、．。:：)）,，]\s*(.*)$/);
+          if(ml){ num=1; rest=ml[1]||''; }
+        }
+      }
+    }
+    if(!num || num<1 || num>n) return;
+    rest=rest.replace(/^[)）\]】.、．,，。:：\-—\s]+/,'');
+    rest=rest.replace(/^(我的答案|答案|答)\s*[:：]?\s*/,'');
+    let txt=cleanOcrAnswer([rest]);
+    const blankRe=/^(不会|不会做|空|空白|空着|略|无|不知道|未作答|放弃|没写|不写|—+|-+|\/+|／+|×+|[xX]+|…+|\.{2,})$/;
+    let blank=!txt || blankRe.test(txt) || (/不会|没写|不知道/.test(txt) && txt.length<=6);
+    if(blank) txt='';
+    matched++;
+    if(txt){ if(!out[num-1] || !out[num-1].text) out[num-1]={text:txt}; }
+    else if(!out[num-1]) out[num-1]={text:'', blank:true};
+  });
+  if(!matched){
+    /* 一个题号都没识别到：兜底按从上到下顺序对应（明确提醒核对） */
+    const cand=rawList.filter(x=>!/姓名|班级|学号|考号|考试|道法|道德与法治|答题|试卷|日期|得分/.test(x));
+    const lim=Math.min(n, cand.length);
+    for(let i=0;i<lim;i++){
+      const t=cleanOcrAnswer([cand[i]]);
+      if(t) out[i]={text:t, fallback:true};
+    }
+    return {out:out, matched:0, fallback:cand.length>0, nLines:rawList.length};
+  }
+  return {out:out, matched:matched, fallback:false, nLines:rawList.length};
+}
+function _updOcrRow(i){
+  const cur=(P&&P.ocr&&P.ocr[i])||{};
+  const msgEl=document.getElementById('emsg_'+i);
+  if(msgEl){ msgEl.className='eocrmsg '+(cur.state==='ok'?'ok':(cur.state==='err'?'err':(cur.state==='load'?'load':''))); msgEl.textContent=cur.msg||''; }
+  const row=document.getElementById('pq'+i);
+  if(row){ row.classList.toggle('ocr-ok', cur.state==='ok'); row.classList.toggle('ocr-blank', cur.state==='blank'); }
+}
+function applyExamSheet(out){
+  let filled=0, blank=0, manual=0, miss=0;
+  P.items.forEach((q,i)=>{
+    const inp=document.getElementById('in_'+i+'_0');
+    const r=out?out[i]:null;
+    if(!r){
+      miss++;
+      if(inp && !inp.value.trim()){
+        P.ocr[i]=Object.assign(P.ocr[i]||{}, {state:'miss', msg:'ℹ️ 第'+(i+1)+'题：这张照片里没识别到它的题号（答案留空）；请确认纸上有写题号，或点下方「📷 只拍这题」/键盘输入。'});
+      }
+      return;
+    }
+    if(r.text===''){
+      const isManual=!!(inp && inp.value.trim() && inp.dataset.auto!=='1' && inp.dataset.ocr!=='1');
+      if(inp && inp.dataset.ocr==='1'){ inp.value=''; inp.dataset.ocr='0'; inp.dataset.auto='0'; inp.classList.remove('ocrfill'); }
+      if(isManual){
+        manual++;
+        P.ocr[i]=Object.assign(P.ocr[i]||{}, {state:'blank', txt:'', msg:'⬜ 第'+(i+1)+'题：纸上这题没写答案，但你已手动填写，保留未动。'});
+      }else{
+        blank++;
+        P.ocr[i]=Object.assign(P.ocr[i]||{}, {state:'blank', txt:'', msg:'⬜ 第'+(i+1)+'题：识别到题号但纸上没写答案，已留空（不会的题写题号就很好，方便对应～）'});
+      }
+      return;
+    }
+    if(inp && inp.value.trim() && inp.dataset.auto!=='1' && inp.dataset.ocr!=='1'){
+      manual++;
+      P.ocr[i]=Object.assign(P.ocr[i]||{}, {state:'ok', txt:r.text, msg:'✅ 第'+(i+1)+'题识别到「'+r.text+'」（这题你已自己填写，未覆盖，如需采用请手动修改）'});
+    } else if(inp){
+      inp.value=r.text; inp.dataset.auto='1'; inp.dataset.ocr='1'; inp.classList.add('ocrfill');
+      P.ocr[i]=Object.assign(P.ocr[i]||{}, {state:'ok', used:true, txt:r.text, msg:'✅ 第'+(i+1)+'题识别结果：'+r.text+(r.fallback?'（未识别到题号，按顺序对应，请核对）':'')+'（已填入；不准可直接点空格修改）'});
+      filled++;
+    }
+  });
+  P.items.forEach((q,i)=>_updOcrRow(i));
+  updateFillCount();
+  return {filled:filled, blank:blank, manual:manual, miss:miss};
+}
+async function examBatchOcrFile(file){
+  if(!P || P.submitted || !file) return;
+  const btn=$('#ebBatchBtn'), msgEl=$('#batchMsg'), prev=$('#batchPrev');
+  let imgUrl=null; try{ imgUrl=URL.createObjectURL(file); }catch(e){}
+  const setBMsg=(state,txt)=>{
+    P.batch=Object.assign(P.batch||{}, {state:state, msg:txt});
+    if(msgEl){ msgEl.className='eocrmsg '+(state==='ok'?'ok':(state==='err'?'err':(state==='load'?'load':''))); msgEl.textContent=txt; }
+  };
+  P.batch=Object.assign(P.batch||{}, {img:imgUrl||((P.batch&&P.batch.img)||'')});
+  if(prev && imgUrl){ prev.src=imgUrl; prev.classList.add('show'); }
+  if(btn){ btn.disabled=true; btn.textContent='🔍 正在识别整张答卷…'; }
+  const resetBtn=()=>{ if(btn){ btn.disabled=false; btn.textContent=(prev&&prev.classList.contains('show'))?'🔄 重拍整张答卷（5 题一起识别）':'📷 拍整张答卷（5 题一起识别）'; } };
+  let alive=true;
+  const ping=setInterval(()=>{ if(!alive) return; if(OE.status==='loading' && P && !P.submitted){ setBMsg('load','⏳ '+ocrStageLine()); } }, 350);
+  const stop=()=>{ alive=false; clearInterval(ping); };
+  const valid=()=>P && !P.submitted;
+  try{
+    if(OE.status==='ready') setBMsg('load','🔍 正在本机识别整张答卷（约 2–5 秒）…');
+    else setBMsg('load','⏳ '+(OE.status==='loading' ? ocrStageLine() : '正在准备手写识别（首次约 15MB，约 10–30 秒），请稍候…'));
+    const ready=await ocrLoad(true);
+    if(!valid()){ stop(); return; }
+    if(!ready){ stop(); resetBtn(); setBMsg('err','⚠️ 手写识别模型没有加载成功（可能是网络受限）。请检查网络后重拍，也可单拍某题或改用键盘输入。'); return; }
+    setBMsg('load','🔍 正在本机识别整张答卷（约 2–5 秒）…');
+    const dataUrl=await compressImage(file, 1600);
+    const img=await loadImgSrc(dataUrl);
+    await new Promise(r=>setTimeout(r,30));
+    const res=await ocrRecognize(img);
+    stop();
+    if(!valid()) return;
+    resetBtn();
+    const lines=(res&&res.lines)||[];
+    if(!lines.some(l=>l&&l.text)){ setBMsg('err','⚠️ 没识别到文字：请把纸放平、光线亮一点、字写大一点再重拍一次；也可点某题下方「📷 只拍这题」。'); return; }
+    const parsed=parseExamSheet(lines, P.items.length);
+    const stat=applyExamSheet(parsed.out);
+    let summary='✅ 整张答卷识别完成：'+stat.filled+' 题已填入';
+    if(stat.blank) summary+='，'+stat.blank+' 题识别到题号但未作答（已留空）';
+    if(stat.manual) summary+='，'+stat.manual+' 题你已手动填写（未覆盖）';
+    if(stat.miss>0 && parsed.matched>0) summary+='，'+stat.miss+' 题没识别到题号';
+    if(parsed.fallback) summary+='（没有识别到题号，已按从上到下的顺序对应，请务必核对！）';
+    summary+='。请逐题核对，不对可直接点空格修改。';
+    setBMsg((parsed.matched===0 && !parsed.fallback)?'err':'ok', summary);
+    updateFillCount();
+  }catch(e){
+    stop();
+    if(!valid()) return;
+    resetBtn();
+    setBMsg('err','⚠️ 整卷识别出错了，请重拍一张，或在题目下方点「📷 只拍这题」/「⌨️ 键盘输入」。');
+  }
+}
+function examSample(){
+  openModal(`<h3 style="margin:0 0 6px;font-size:19px">📝 整张答卷书写样例</h3>
+  <p class="muted small" style="line-height:1.7;margin:0 0 10px">把 5 道题的答案写在同一张纸上，照着下面这样<b>一题一行、先写题号</b>，拍一张照片就能自动分到各题。</p>
+  <div class="sample-sheet">
+    <div class="ss-title">道法填空 · 考试模式答题纸（样例）</div>
+    <div class="ss-row"><span class="ss-num">1.</span><span class="ss-hand">个人</span></div>
+    <div class="ss-row"><span class="ss-num">2.</span><span class="ss-hand">人民法院</span></div>
+    <div class="ss-row"><span class="ss-num">3.</span><span class="ss-hand">遵守宪法和法律</span></div>
+    <div class="ss-row"><span class="ss-num">4.</span><span class="ss-hand blank">（这题不会：只写题号“4.”，后面空着）</span></div>
+    <div class="ss-row"><span class="ss-num">5.</span><span class="ss-hand">爱国主义</span></div>
+  </div>
+  <ul class="sample-tips">
+    <li><b>一题一行</b>：每题单独占一行，行距写宽一点，不要写成一团。</li>
+    <li><b>先写题号</b>：行首写“1.”“2.”“3.”“4.”“5.”，题号和答案写在同一行。</li>
+    <li><b>不会的题也写题号</b>：只写“4.”后面空着（或写“不会”），系统会留空并跳过这题，不影响其他题对应。</li>
+    <li><b>一张照片拍全</b>：从第 1 题拍到第 5 题，纸面放平、光线充足、字写大一点。</li>
+    <li>拍完请核对自动填入的结果；识别不准可直接点空格修改，或点该题下方「📷 只拍这题」重拍。</li>
+  </ul>
+  <button class="btn primary" data-act="closeModal" style="width:100%">我知道了</button>`);
 }
 
 /* ==================== 班级空间（跨设备同步） ==================== */
@@ -1997,7 +2200,7 @@ function renderAdmin(){
   h+=`<div class="card" style="margin-bottom:14px;padding:14px 18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
     <b style="font-size:15px">📷 手写 OCR（浏览器本机识别）</b>
     <span class="ocrstate" id="ocrBadge">本机手写识别 · 进入考试自动加载</span>
-    <span class="muted small">学生「考试模式」的「📷 拍手写答案」在各自手机/电脑浏览器里直接识别（开源 PaddleOCR 模型随网页自动加载，首次约 15MB 后缓存），无需安装软件、无需老师电脑常开；照片不上传服务器；识别失败时学生可随时改用键盘输入。</span>
+    <span class="muted small">学生「考试模式」的「📷 拍整张答卷」支持 5 题写在一张纸上一次拍照、一次识别并按题号自动对应到各题（不会的写题号空着即可），在各自手机/电脑浏览器里本机完成（开源 PaddleOCR 模型随网页自动加载，首次约 15MB 后缓存），无需安装软件、无需老师电脑常开；照片不上传服务器；识别失败时也可单拍某题或改用键盘输入。</span>
   </div>`;
   /* ---- 后台密码 ---- */
   h+=`<div class="card" style="margin-bottom:14px;padding:14px 18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
@@ -2482,6 +2685,7 @@ document.addEventListener('click',e=>{
     case 'editProfile': editProfile(); break;
     case 'closeModal': closeModal(); break;
     case 'maskClose': if(e.target===el) closeModal(); break;
+    case 'closeModal': closeModal(); break;
     case 'pickAvatar': $$('.avrow button').forEach(b=>b.classList.remove('on')); el.classList.add('on'); break;
     case 'saveProfile': { const v=($('#nameInput').value||'').trim(); S.name=v; const av=document.querySelector('.avrow button.on'); if(av) S.avatar=av.dataset.a; save(); closeModal(); render(); toast('昵称已保存'); break; }
     case 'selTab': if(ui.selTab!==el.dataset.t){ ui.selTab=el.dataset.t; selFrames.clear(); selDays.clear(); render(); } break;
@@ -2497,6 +2701,8 @@ document.addEventListener('click',e=>{
     }
     case 'againPaper': { if(LAST2) gateThen(()=>paperStart(LAST2.pool,{lim:LAST2.lim, rangeLabel:LAST2.rec.range})); break; }
     case 'examPhoto': { const inp=document.getElementById('exin_'+el.dataset.qi); if(inp) inp.click(); break; }
+    case 'examBatchPhoto': { const inp=$('#exBatchInput'); if(inp) inp.click(); break; }
+    case 'examSample': examSample(); break;
     case 'examKbd': examKbd(+el.dataset.qi); break;
     case 'gateCancel': gatePending=null; closeModal(); break;
     case 'gateTrial': {
@@ -2594,6 +2800,11 @@ document.addEventListener('click',e=>{
 function dayQMap(){ const m={}; BANK.questions.forEach(q=>m[q.day]=1); return m; }
 document.addEventListener('change',e=>{
   const el=e.target;
+  if(el.id==='exBatchInput'){
+    const f=el.files&&el.files[0]; el.value='';
+    if(f) examBatchOcrFile(f);
+    return;
+  }
   if(el.id && el.id.indexOf('exin_')===0){
     const qi=+el.dataset.qi; const f=el.files&&el.files[0]; el.value='';
     if(f) examOcrFile(qi, f);
